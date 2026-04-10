@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#1a1a1a">
+  <title>OS Produção — Bronx</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: {
+        fontFamily: { sans: ['DM Sans', 'sans-serif'] },
+        colors: {
+          bronx: { 950:'#0d0d0d',900:'#1a1a1a',800:'#2d2d2d',700:'#404040',600:'#525252',500:'#737373',400:'#a3a3a3',300:'#d4d4d4',200:'#e5e5e5',100:'#f5f5f5',50:'#fafafa' },
+          accent: { DEFAULT:'#f59e0b', hover:'#d97706', light:'#fef3c7' }
+        }
+      }}
+    }
+  </script>
+  <style>
+    *{-webkit-tap-highlight-color:transparent}body{overscroll-behavior:none}select,input,textarea{font-size:16px!important}
+    .field-group{transition:opacity .2s}.field-group.disabled{opacity:.4;pointer-events:none}
+    .shake{animation:shake .4s}@keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+    .slide-up{animation:slideUp .3s ease both}@keyframes slideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+    .toast{animation:toastIn .3s ease,toastOut .3s ease 2.7s forwards}
+    @keyframes toastIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+    @keyframes toastOut{from{opacity:1}to{opacity:0;transform:translateY(-20px)}}
+    .btn-loading{position:relative;color:transparent!important}
+    .btn-loading::after{content:'';position:absolute;width:20px;height:20px;top:50%;left:50%;margin:-10px 0 0 -10px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .svc-check{transition:all .15s}.svc-check:has(input:checked){background:#fef3c7;border-color:#f59e0b}
+    .tab-active{border-bottom:2px solid #f59e0b;color:#1a1a1a;font-weight:600}.tab-inactive{border-bottom:2px solid transparent;color:#737373}
+    .member-card{animation:slideUp .2s ease both}
+    .titular-badge{transition:all .15s}
+    .titular-badge.active{background:#f59e0b;color:#fff;border-color:#f59e0b}
+    .titular-badge.inactive{background:#fafafa;color:#737373;border-color:#e5e5e5}
+  </style>
+</head>
+<body class="bg-bronx-100 font-sans min-h-screen">
+
+  <header class="bg-bronx-900 text-white sticky top-0 z-50 shadow-lg">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div>
+        <h1 class="text-lg font-bold tracking-tight">Ordem de Serviço</h1>
+        <p class="text-bronx-400 text-xs font-medium tracking-wide uppercase">Produção — Bronx Impermeabilizações</p>
+      </div>
+      <div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></div><span class="text-xs text-bronx-400">Online</span></div>
+    </div>
+    <div class="max-w-5xl mx-auto px-4 flex gap-6">
+      <button onclick="showTab('form')" id="tabForm" class="tab-active pb-2 text-sm transition-all">Novo Lançamento</button>
+      <button onclick="showTab('hist')" id="tabHist" class="tab-inactive pb-2 text-sm transition-all">Últimos Lançamentos <span id="histCount" class="bg-bronx-700 text-bronx-300 text-xs px-1.5 py-0.5 rounded-full ml-1">0</span></button>
+    </div>
+  </header>
+
+  <!-- FORM TAB -->
+  <main id="viewForm" class="max-w-5xl mx-auto px-4 py-6 pb-32">
+    <div class="lg:grid lg:grid-cols-5 lg:gap-6">
+
+      <!-- Left: Location + Services -->
+      <div class="lg:col-span-3 space-y-5">
+
+        <!-- Localização -->
+        <section class="slide-up">
+          <div class="flex items-center gap-2 mb-3"><div class="w-1 h-5 bg-accent rounded-full"></div><h2 class="text-sm font-bold text-bronx-700 uppercase tracking-wide">Localização</h2></div>
+          <div class="bg-white rounded-xl shadow-sm border border-bronx-200 p-4 space-y-3">
+            <div class="field-group" id="fg-obra">
+              <label for="obra" class="block text-xs font-semibold text-bronx-600 uppercase tracking-wide mb-1">Obra <span class="text-red-400">*</span></label>
+              <select id="obra" required class="w-full h-12 px-3 bg-bronx-50 border border-bronx-200 rounded-lg text-sm font-medium text-bronx-800 focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"><option value="">Selecione a obra</option></select>
+            </div>
+            <div class="field-group disabled" id="fg-pavimento">
+              <label for="pavimento" class="block text-xs font-semibold text-bronx-600 uppercase tracking-wide mb-1">Pavimento <span class="text-red-400">*</span></label>
+              <select id="pavimento" required class="w-full h-12 px-3 bg-bronx-50 border border-bronx-200 rounded-lg text-sm font-medium text-bronx-800 focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"><option value="">Selecione o pavimento</option></select>
+            </div>
+            <div class="field-group disabled" id="fg-ambiente">
+              <label for="ambiente" class="block text-xs font-semibold text-bronx-600 uppercase tracking-wide mb-1">Ambiente <span class="text-red-400">*</span></label>
+              <select id="ambiente" required class="w-full h-12 px-3 bg-bronx-50 border border-bronx-200 rounded-lg text-sm font-medium text-bronx-800 focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"><option value="">Selecione o ambiente</option></select>
+            </div>
+          </div>
+        </section>
+
+        <!-- Serviço -->
+        <section class="slide-up" style="animation-delay:.05s">
+          <div class="flex items-center gap-2 mb-3"><div class="w-1 h-5 bg-accent rounded-full"></div><h2 class="text-sm font-bold text-bronx-700 uppercase tracking-wide">Serviço</h2></div>
+          <div class="bg-white rounded-xl shadow-sm border border-bronx-200 p-4 space-y-3">
+            <div class="field-group disabled" id="fg-servico">
+              <label for="servico" class="block text-xs font-semibold text-bronx-600 uppercase tracking-wide mb-1">Tipo de Serviço <span class="text-red-400">*</span></label>
+              <select id="servico" required class="w-full h-12 px-3 bg-bronx-50 border border-bronx-200 rounded-lg text-sm font-medium text-bronx-800 focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"><option value="">Selecione o serviço</option></select>
+            </div>
+            <div>
+              <label for="areaM2" class="block text-xs font-semibold text-bronx-600 uppercase tracking-wide mb-1">Área do Serviço (m²) <span class="text-red-400">*</span></label>
+              <input type="text" id="areaM2" inputmode="decimal" placeholder="0,00" required class="w-full h-12 px-3 bg-bronx-50 border border-bronx-200 rounded-lg text-sm font-medium text-bronx-800 focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent">
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Right: Team + Execution -->
+      <div class="lg:col-span-2 space-y-5 mt-5 lg:mt-0">
+
+        <!-- Equipe -->
+        <section class="slide-up" style="animation-delay:.08s">
+          <div class="flex items-center gap-2 mb-3">
+            <div class="w-1 h-5 bg-accent rounded-full"></div>
+            <h2 class="text-sm font-bold text-bronx-700 uppercase tracking-wide">Equipe</h2>
+            <span id="teamCounter" class="text-xs text-bronx-400 ml-auto">0 colaborador(es)</span>
+          </div>
+          <div class="bg-white rounded-xl shadow-sm border border-bronx-200 p-4 space-y-3" id="teamContainer">
+            <div id="teamList" class="space-y-3"></div>
+            <button type="button" onclick="addMember()"
+              class="w-full h-11 border-2 border-dashed border-bronx-300 rounded-lg text-sm font-semibold text-bronx-500 hover:border-accent hover:text-accent transition-all flex items-center justify-center gap-2">
+              <span class="text-lg leading-none">+</span> Adicionar Colaborador
+            </button>
+          </div>
+        </section>
+
+        <!-- Execução -->
+        <section class="slide-up" style="animation-delay:.1s">
+          <div class="flex items-center gap-2 mb-3"><div class="w-1 h-5 bg-accent rounded-full"></div><h2 class="text-sm font-bold text-bronx-700 uppercase tracking-wide">Execução</h2></div>
+          <div class="bg-white rounded-xl shadow-sm border border-bronx-200 p-4">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="dataInicio" class="block text-xs font-semibold text-bronx-600 uppercase tracking-wide mb-1">Data Início <span class="text-red-400">*</span></label>
+                <input type="date" id="dataInicio" required class="w-full h-12 px-3 bg-bronx-50 border border-bronx-200 rounded-lg text-sm font-medium text-bronx-800 focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent">
+              </div>
+              <div>
+                <label for="dataFim" class="block text-xs font-semibold text-bronx-600 uppercase tracking-wide mb-1">Data Fim</label>
+                <input type="date" id="dataFim" class="w-full h-12 px-3 bg-bronx-50 border border-bronx-200 rounded-lg text-sm font-medium text-bronx-800 focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent">
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Observações -->
+        <section class="slide-up" style="animation-delay:.12s">
+          <div class="flex items-center gap-2 mb-3"><div class="w-1 h-5 bg-accent rounded-full"></div><h2 class="text-sm font-bold text-bronx-700 uppercase tracking-wide">Observações</h2></div>
+          <div class="bg-white rounded-xl shadow-sm border border-bronx-200 p-4">
+            <textarea id="observacoes" rows="3" placeholder="Intercorrências, anotações de campo..." class="w-full px-3 py-3 bg-bronx-50 border border-bronx-200 rounded-lg text-sm font-medium text-bronx-800 focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent resize-none"></textarea>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Mini History (last 5 launches, visible in form view) -->
+    <div id="miniHist" class="mt-6 hidden">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <div class="w-1 h-5 bg-bronx-300 rounded-full"></div>
+          <h2 class="text-sm font-bold text-bronx-500 uppercase tracking-wide">Últimos Lançamentos</h2>
+        </div>
+        <button onclick="showTab('hist')" class="text-xs text-accent font-semibold hover:underline">Ver todos →</button>
+      </div>
+      <div class="bg-white rounded-xl shadow-sm border border-bronx-200 overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead><tr class="border-b border-bronx-200 bg-bronx-50">
+            <th class="text-left px-3 py-2 text-xs font-bold text-bronx-500 uppercase">Obra</th>
+            <th class="text-left px-3 py-2 text-xs font-bold text-bronx-500 uppercase">Local</th>
+            <th class="text-left px-3 py-2 text-xs font-bold text-bronx-500 uppercase">Serviço</th>
+            <th class="text-left px-3 py-2 text-xs font-bold text-bronx-500 uppercase">Colaborador</th>
+            <th class="text-center px-3 py-2 text-xs font-bold text-bronx-500 uppercase">T</th>
+          </tr></thead>
+          <tbody id="miniHistBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+  <main id="viewHist" class="max-w-5xl mx-auto px-4 py-6 hidden">
+    <div class="flex items-center gap-3 mb-4 flex-wrap">
+      <label class="text-xs font-semibold text-bronx-600 uppercase">Filtrar obra:</label>
+      <select id="histFilterObra" onchange="renderHistory()" class="h-10 px-3 bg-white border border-bronx-200 rounded-lg text-sm font-medium text-bronx-800 focus:outline-none focus:ring-2 focus:ring-accent"><option value="">Todas</option></select>
+      <span id="histTotal" class="text-xs text-bronx-400 ml-auto"></span>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-bronx-200 overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead><tr class="border-b border-bronx-200 bg-bronx-50">
+          <th class="text-left px-3 py-3 text-xs font-bold text-bronx-600 uppercase">Obra</th>
+          <th class="text-left px-3 py-3 text-xs font-bold text-bronx-600 uppercase">Local</th>
+          <th class="text-left px-3 py-3 text-xs font-bold text-bronx-600 uppercase">Serviço</th>
+          <th class="text-left px-3 py-3 text-xs font-bold text-bronx-600 uppercase">Colaborador</th>
+          <th class="text-left px-3 py-3 text-xs font-bold text-bronx-600 uppercase">Função</th>
+          <th class="text-center px-3 py-3 text-xs font-bold text-bronx-600 uppercase">Titular</th>
+          <th class="text-right px-3 py-3 text-xs font-bold text-bronx-600 uppercase">Área</th>
+          <th class="text-right px-3 py-3 text-xs font-bold text-bronx-600 uppercase">R$/un</th>
+          <th class="text-left px-3 py-3 text-xs font-bold text-bronx-600 uppercase">Data</th>
+        </tr></thead>
+        <tbody id="histBody"></tbody>
+      </table>
+      <div id="histEmpty" class="text-center py-12 text-bronx-400 text-sm hidden">Nenhum lançamento ainda</div>
+    </div>
+  </main>
+
+  <!-- Bottom Bar -->
+  <div id="bottomBar" class="fixed bottom-0 left-0 right-0 bg-white border-t border-bronx-200 p-4 z-50">
+    <div class="max-w-5xl mx-auto flex items-center gap-3">
+      <div id="submitSummary" class="flex-1 min-w-0">
+        <p class="text-xs text-bronx-500 truncate" id="summaryText">Selecione serviços e equipe</p>
+      </div>
+      <button type="button" id="btnEnviar" onclick="enviarOS()"
+        class="flex-1 lg:flex-none lg:min-w-[260px] h-14 bg-accent hover:bg-accent-hover active:scale-[0.98] text-white font-bold text-base rounded-xl shadow-lg transition-all duration-150">
+        Enviar
+      </button>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="fixed top-24 left-4 right-4 z-[100] flex flex-col items-center pointer-events-none"></div>
+
+  <script>
+    let DADOS = null;
+    let historico = JSON.parse(localStorage.getItem('bronx_os_hist') || '[]');
+    let memberCounter = 0;
+
+    // TABS
+    let formScrollY = 0;
+    function showTab(tab) {
+      const f = tab==='form';
+      if(!f) formScrollY = window.scrollY; // save scroll before leaving form
+      document.getElementById('viewForm').classList.toggle('hidden',!f);
+      document.getElementById('viewHist').classList.toggle('hidden',f);
+      document.getElementById('bottomBar').classList.toggle('hidden',!f);
+      document.getElementById('tabForm').className = f?'tab-active pb-2 text-sm transition-all':'tab-inactive pb-2 text-sm transition-all';
+      document.getElementById('tabHist').className = !f?'tab-active pb-2 text-sm transition-all':'tab-inactive pb-2 text-sm transition-all';
+      if(!f) { renderHistory(); window.scrollTo(0,0); }
+      else { requestAnimationFrame(()=>window.scrollTo(0, formScrollY)); } // restore scroll
+    }
+
+    // LOAD
+    async function carregarDados() {
+      try {
+        const r = await fetch('dados_referencia.json');
+        DADOS = await r.json();
+        populateSelect('obra', DADOS.obras);
+        updateHistCount(); populateHistFilter();
+      } catch(e) { showToast('Erro ao carregar dados','error'); console.error(e); }
+    }
+
+    function populateSelect(id, items) {
+      const sel = document.getElementById(id);
+      items.forEach(v => { const o = document.createElement('option'); o.value=v; o.textContent=v; sel.appendChild(o); });
+    }
+
+    // CASCADE
+    document.getElementById('obra').addEventListener('change', function() {
+      const v=this.value, sp=document.getElementById('pavimento'), sa=document.getElementById('ambiente');
+      sp.innerHTML='<option value="">Selecione o pavimento</option>';
+      sa.innerHTML='<option value="">Selecione o ambiente</option>';
+      document.getElementById('fg-ambiente').classList.add('disabled'); clearServicos();
+      if(!v){document.getElementById('fg-pavimento').classList.add('disabled');return;}
+      document.getElementById('fg-pavimento').classList.remove('disabled');
+      (DADOS.pavimentos[v]||[]).forEach(p=>{const o=document.createElement('option');o.value=p;o.textContent=p;sp.appendChild(o);});
+    });
+
+    document.getElementById('pavimento').addEventListener('change', function() {
+      const obra=document.getElementById('obra').value, pav=this.value, sa=document.getElementById('ambiente');
+      sa.innerHTML='<option value="">Selecione o ambiente</option>'; clearServicos();
+      if(!pav){document.getElementById('fg-ambiente').classList.add('disabled');return;}
+      document.getElementById('fg-ambiente').classList.remove('disabled');
+      const ambs=DADOS.ambientes[`${obra}|${pav}`]||[];
+      ambs.forEach(a=>{const o=document.createElement('option');o.value=a;o.textContent=a;sa.appendChild(o);});
+      if(ambs.length===0){const o=document.createElement('option');o.value='-';o.textContent='(sem ambiente)';sa.appendChild(o);sa.value='-';sa.dispatchEvent(new Event('change'));}
+    });
+
+    document.getElementById('ambiente').addEventListener('change', function() {
+      const obra=document.getElementById('obra').value,pav=document.getElementById('pavimento').value,amb=this.value;
+      const sel=document.getElementById('servico');
+      sel.innerHTML='<option value="">Selecione o serviço</option>';
+      if(!amb){document.getElementById('fg-servico').classList.add('disabled');return;}
+      document.getElementById('fg-servico').classList.remove('disabled');
+      const svcs=DADOS.servicos_por_local[`${obra}|${pav}|${amb}`]||[];
+      svcs.forEach(s=>{const o=document.createElement('option');o.value=s;o.textContent=s;sel.appendChild(o);});
+    });
+
+    function clearServicos() {
+      document.getElementById('servico').innerHTML='<option value="">Selecione o serviço</option>';
+      document.getElementById('fg-servico').classList.add('disabled');
+      document.getElementById('areaM2').value='';
+      updateSummary();
+    }
+
+    document.getElementById('servico').addEventListener('change', updateSummary);
+
+    // TEAM MEMBERS
+    function addMember() {
+      memberCounter++;
+      const id = memberCounter;
+      const list = document.getElementById('teamList');
+      const card = document.createElement('div');
+      card.className = 'member-card bg-bronx-50 rounded-lg p-3 space-y-2 border border-bronx-200';
+      card.id = `member-${id}`;
+      card.innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-bronx-600 uppercase">Colaborador ${getTeamCount()+1}</span>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="toggleTitular(${id})" id="titular-btn-${id}"
+              class="titular-badge inactive text-xs font-bold px-3 py-1 rounded-full border cursor-pointer">
+              Titular
+            </button>
+            <button type="button" onclick="removeMember(${id})" class="text-bronx-400 hover:text-red-500 transition-colors text-lg leading-none px-1">✕</button>
+          </div>
+        </div>
+        <select id="colab-${id}" required class="w-full h-11 px-3 bg-white border border-bronx-200 rounded-lg text-sm font-medium text-bronx-800 focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent">
+          <option value="">Selecione</option>
+        </select>
+        <div class="grid grid-cols-2 gap-2">
+          <select id="funcao-${id}" class="h-11 px-3 bg-white border border-bronx-200 rounded-lg text-sm font-medium text-bronx-800 focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent">
+            <option value="Profissional">Profissional</option>
+            <option value="Ajudante">Ajudante</option>
+          </select>
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-bronx-400 text-xs font-medium">R$</span>
+            <input type="text" id="preco-${id}" inputmode="decimal" placeholder="0,00"
+              class="w-full h-11 pl-9 pr-3 bg-white border border-bronx-200 rounded-lg text-sm font-medium text-bronx-800 focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent">
+          </div>
+        </div>
+      `;
+      list.appendChild(card);
+
+      // Populate collaborator dropdown
+      const sel = document.getElementById(`colab-${id}`);
+      DADOS.colaboradores.forEach(c => { const o=document.createElement('option');o.value=c;o.textContent=c;sel.appendChild(o); });
+
+      // First member is auto-titular
+      if (getTeamCount() === 1) setTitular(id);
+      updateTeamCounter();
+      updateSummary();
+    }
+
+    function removeMember(id) {
+      const el = document.getElementById(`member-${id}`);
+      const wasTitular = document.getElementById(`titular-btn-${id}`).classList.contains('active');
+      el.remove();
+      // If removed was titular, set first remaining as titular
+      if (wasTitular) {
+        const first = document.querySelector('[id^="member-"]');
+        if (first) {
+          const fid = first.id.replace('member-','');
+          setTitular(parseInt(fid));
+        }
+      }
+      updateTeamCounter();
+      updateSummary();
+    }
+
+    function toggleTitular(id) {
+      setTitular(id);
+    }
+
+    function setTitular(id) {
+      // Remove all titulars
+      document.querySelectorAll('.titular-badge').forEach(btn => {
+        btn.classList.remove('active'); btn.classList.add('inactive');
+      });
+      // Set this one
+      const btn = document.getElementById(`titular-btn-${id}`);
+      if (btn) { btn.classList.remove('inactive'); btn.classList.add('active'); }
+    }
+
+    function getTeamCount() {
+      return document.querySelectorAll('[id^="member-"]').length;
+    }
+
+    function getTeamData() {
+      const members = [];
+      document.querySelectorAll('[id^="member-"]').forEach(card => {
+        const id = card.id.replace('member-','');
+        members.push({
+          colaborador: document.getElementById(`colab-${id}`).value,
+          funcao: document.getElementById(`funcao-${id}`).value,
+          precoUnitMO: parseDecimal(document.getElementById(`preco-${id}`).value),
+          titular: document.getElementById(`titular-btn-${id}`).classList.contains('active'),
+        });
+      });
+      return members;
+    }
+
+    function updateTeamCounter() {
+      document.getElementById('teamCounter').textContent = `${getTeamCount()} colaborador(es)`;
+    }
+
+    // SUMMARY
+    function updateSummary() {
+      const svc = document.getElementById('servico')?.value;
+      const team = getTeamCount();
+      if (svc && team > 0) {
+        document.getElementById('summaryText').textContent = `1 serviço × ${team} colaborador(es) = ${team} linha(s)`;
+      } else {
+        document.getElementById('summaryText').textContent = 'Selecione serviço e equipe';
+      }
+    }
+
+    // DATE
+    document.getElementById('dataInicio').addEventListener('change', function() {
+      const df=document.getElementById('dataFim'); df.min=this.value;
+      if(df.value&&df.value<this.value) df.value='';
+    });
+
+    function parseDecimal(v){return v?parseFloat(v.replace(',','.')):NaN;}
+
+    // VALIDATE
+    function validar() {
+      document.querySelectorAll('.border-red-400').forEach(el=>el.classList.remove('border-red-400','ring-2','ring-red-200'));
+      let ok=true, first=null;
+
+      function err(el,nome){el.classList.add('border-red-400','ring-2','ring-red-200');if(!first)first={el,nome};ok=false;}
+
+      // Location + Service
+      ['obra','pavimento','ambiente','servico'].forEach(id=>{
+        const el=document.getElementById(id);
+        if(!el.value) err(el, id.charAt(0).toUpperCase()+id.slice(1));
+      });
+
+      // Team
+      const team=getTeamData();
+      if(team.length===0){err(document.getElementById('teamContainer'),'Adicione ao menos 1 colaborador');} 
+      else {
+        let hasTitular=false;
+        team.forEach((m,i)=>{
+          if(!m.colaborador){
+            const cards=document.querySelectorAll('[id^="member-"]');
+            err(cards[i],'Selecione o colaborador');
+          }
+          if(isNaN(m.precoUnitMO)||m.precoUnitMO<=0){
+            const cards=document.querySelectorAll('[id^="member-"]');
+            err(cards[i],'Preencha o preço do colaborador');
+          }
+          if(m.titular) hasTitular=true;
+        });
+        if(!hasTitular && team.length>0) {
+          showToast('Defina um colaborador como Titular','error');
+          ok=false;
+        }
+      }
+
+      // Dates
+      if(!document.getElementById('dataInicio').value) err(document.getElementById('dataInicio'),'Data Início');
+
+      // Area
+      const area=parseDecimal(document.getElementById('areaM2').value);
+      if(!document.getElementById('areaM2').value||isNaN(area)||area<=0) err(document.getElementById('areaM2'),'Área (m²)');
+
+      if(!ok&&first){
+        first.el.scrollIntoView({behavior:'smooth',block:'center'});
+        first.el.classList.add('shake');
+        setTimeout(()=>first.el.classList.remove('shake'),400);
+        showToast(`Preencha: "${first.nome}"`,'error');
+      }
+      return ok?{svc: document.getElementById('servico').value, team, area}:null;
+    }
+
+    // SUBMIT
+    async function enviarOS() {
+      const v=validar();
+      if(!v) return;
+
+      const btn=document.getElementById('btnEnviar');
+      btn.classList.add('btn-loading'); btn.disabled=true;
+
+      const base = {
+        obra: document.getElementById('obra').value,
+        pavimento: document.getElementById('pavimento').value,
+        ambiente: document.getElementById('ambiente').value,
+        dataInicio: document.getElementById('dataInicio').value,
+        dataFim: document.getElementById('dataFim').value,
+        areaM2: v.area,
+        observacoes: document.getElementById('observacoes').value.trim(),
+      };
+
+      // Generate rows: 1 service × team members
+      const registros = [];
+      v.team.forEach(m => {
+        registros.push({
+          ...base,
+          servico: v.svc,
+          colaborador: m.colaborador,
+          funcao: m.funcao,
+          precoUnitMO: m.precoUnitMO,
+          titular: m.titular ? 'Sim' : 'Não',
+          timestamp: new Date().toISOString(),
+        });
+      });
+
+      try {
+        const EP = "https://script.google.com/macros/s/AKfycbwUB0l1XM0wasO1hdbUdSOV412jb1EBLWDiHfsSygMt3TjqO4eRZ828dBUfnPQ0sySeRw/exec";
+        if(EP){
+          for(const r of registros) await fetch(EP,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/json'},body:JSON.stringify(r)});
+        } else {
+          console.log(`Enviando ${registros.length} registro(s):`, registros);
+          await new Promise(r=>setTimeout(r,600));
+        }
+
+        historico=[...registros,...historico].slice(0,200);
+        localStorage.setItem('bronx_os_hist',JSON.stringify(historico));
+        updateHistCount();
+
+        showToast(`${registros.length} lançamento(s) salvo(s) — ${v.svc}!`,'success');
+        limparForm();
+      } catch(e){showToast('Erro ao enviar','error');console.error(e);}
+      finally{btn.classList.remove('btn-loading');btn.disabled=false;}
+    }
+
+    function limparForm() {
+      // Keep: Obra, Pavimento, Ambiente, Team, Dates
+      // Clear: Service, Area, Observações
+      document.getElementById('servico').value='';
+      document.getElementById('areaM2').value='';
+      document.getElementById('observacoes').value='';
+      document.querySelectorAll('.border-red-400').forEach(el=>el.classList.remove('border-red-400','ring-2','ring-red-200'));
+      // Scroll to service section for quick next entry
+      document.getElementById('fg-servico').scrollIntoView({behavior:'smooth',block:'center'});
+      updateSummary();
+    }
+
+    // HISTORY
+    function updateHistCount(){
+      document.getElementById('histCount').textContent=historico.length;
+      renderMiniHist();
+    }
+
+    function renderMiniHist() {
+      const container = document.getElementById('miniHist');
+      const body = document.getElementById('miniHistBody');
+      if (historico.length === 0) { container.classList.add('hidden'); return; }
+      container.classList.remove('hidden');
+      body.innerHTML = historico.slice(0, 5).map(r => `
+        <tr class="border-b border-bronx-100">
+          <td class="px-3 py-2 text-xs font-semibold text-accent whitespace-nowrap">${r.obra}</td>
+          <td class="px-3 py-2 text-xs text-bronx-600 whitespace-nowrap">${r.pavimento} › ${r.ambiente}</td>
+          <td class="px-3 py-2 text-xs font-medium text-bronx-800">${r.servico}</td>
+          <td class="px-3 py-2 text-xs text-bronx-700">${r.colaborador}</td>
+          <td class="px-3 py-2 text-center">${r.titular==='Sim'?'<span class="inline-block w-4 h-4 rounded-full bg-accent text-white text-[10px] font-bold leading-4">T</span>':'<span class="text-bronx-300">—</span>'}</td>
+        </tr>`).join('');
+    }
+    function populateHistFilter(){
+      const s=document.getElementById('histFilterObra');
+      if(!DADOS)return;
+      DADOS.obras.forEach(o=>{const op=document.createElement('option');op.value=o;op.textContent=o;s.appendChild(op);});
+    }
+
+    function renderHistory() {
+      const body=document.getElementById('histBody'),empty=document.getElementById('histEmpty');
+      const f=document.getElementById('histFilterObra').value;
+      const data=f?historico.filter(r=>r.obra===f):historico;
+      document.getElementById('histTotal').textContent=`${data.length} registro(s)`;
+      if(!data.length){body.innerHTML='';empty.classList.remove('hidden');return;}
+      empty.classList.add('hidden');
+      body.innerHTML=data.slice(0,50).map((r,i)=>`
+        <tr class="border-b border-bronx-100 hover:bg-bronx-50" style="animation:fadeIn .2s ${i*.02}s both">
+          <td class="px-3 py-2 text-xs font-semibold text-accent whitespace-nowrap">${r.obra}</td>
+          <td class="px-3 py-2 text-xs text-bronx-600 whitespace-nowrap">${r.pavimento} › ${r.ambiente}</td>
+          <td class="px-3 py-2 text-xs font-medium text-bronx-800">${r.servico}</td>
+          <td class="px-3 py-2 text-xs text-bronx-700">${r.colaborador}</td>
+          <td class="px-3 py-2 text-xs text-bronx-500">${r.funcao||'-'}</td>
+          <td class="px-3 py-2 text-center">${r.titular==='Sim'?'<span class="inline-block w-5 h-5 rounded-full bg-accent text-white text-xs font-bold leading-5">T</span>':'<span class="text-bronx-300">—</span>'}</td>
+          <td class="px-3 py-2 text-xs text-right text-bronx-700">${r.areaM2?.toFixed(2)||'-'}</td>
+          <td class="px-3 py-2 text-xs text-right text-bronx-700">R$${r.precoUnitMO?.toFixed(2)||'-'}</td>
+          <td class="px-3 py-2 text-xs text-bronx-500 whitespace-nowrap">${fmtDate(r.dataInicio)}</td>
+        </tr>`).join('');
+    }
+
+    function fmtDate(d){if(!d)return'-';const[y,m,day]=d.split('-');return`${day}/${m}`;}
+
+    // TOAST
+    function showToast(msg,type='info'){
+      const c=document.getElementById('toastContainer'),t=document.createElement('div');
+      const bg=type==='success'?'bg-green-600':type==='error'?'bg-red-600':'bg-bronx-800';
+      const ic=type==='success'?'✓':type==='error'?'✕':'ℹ';
+      t.className=`toast ${bg} text-white px-5 py-3 rounded-xl shadow-xl flex items-center gap-3 text-sm font-medium pointer-events-auto mb-2 max-w-sm`;
+      t.innerHTML=`<span class="flex-shrink-0 w-6 h-6 rounded-full bg-white/20 flex items-center justify-center text-xs font-bold">${ic}</span><span>${msg}</span>`;
+      c.appendChild(t); setTimeout(()=>t.remove(),3200);
+    }
+
+    document.addEventListener('DOMContentLoaded', carregarDados);
+  </script>
+</body>
+</html>
