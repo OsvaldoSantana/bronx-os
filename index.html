@@ -73,9 +73,9 @@
               <label for="pavimento" class="block text-xs font-semibold text-bronx-600 uppercase tracking-wide mb-1">Pavimento <span class="text-red-400">*</span></label>
               <select id="pavimento" required class="w-full h-12 px-3 bg-bronx-50 border border-bronx-200 rounded-lg text-sm font-medium text-bronx-800 focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"><option value="">Selecione o pavimento</option></select>
             </div>
-            <div class="field-group disabled" id="fg-ambiente">
+            <div class="field-group" id="fg-ambiente">
               <label for="ambiente" class="block text-xs font-semibold text-bronx-600 uppercase tracking-wide mb-1">Ambiente <span class="text-red-400">*</span></label>
-              <select id="ambiente" required class="w-full h-12 px-3 bg-bronx-50 border border-bronx-200 rounded-lg text-sm font-medium text-bronx-800 focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"><option value="">Selecione o ambiente</option></select>
+              <input type="text" id="ambiente" required placeholder="Ex: Laje Subpressão, WCs, Jardins" class="w-full h-12 px-3 bg-bronx-50 border border-bronx-200 rounded-lg text-sm font-medium text-bronx-800 focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent">
             </div>
           </div>
         </section>
@@ -243,33 +243,34 @@
 
     // CASCADE
     document.getElementById('obra').addEventListener('change', function() {
-      const v=this.value, sp=document.getElementById('pavimento'), sa=document.getElementById('ambiente');
+      const v=this.value, sp=document.getElementById('pavimento');
       sp.innerHTML='<option value="">Selecione o pavimento</option>';
-      sa.innerHTML='<option value="">Selecione o ambiente</option>';
-      document.getElementById('fg-ambiente').classList.add('disabled'); clearServicos();
+      document.getElementById('ambiente').value='';
+      clearServicos();
       if(!v){document.getElementById('fg-pavimento').classList.add('disabled');return;}
       document.getElementById('fg-pavimento').classList.remove('disabled');
       (DADOS.pavimentos[v]||[]).forEach(p=>{const o=document.createElement('option');o.value=p;o.textContent=p;sp.appendChild(o);});
     });
 
     document.getElementById('pavimento').addEventListener('change', function() {
-      const obra=document.getElementById('obra').value, pav=this.value, sa=document.getElementById('ambiente');
-      sa.innerHTML='<option value="">Selecione o ambiente</option>'; clearServicos();
-      if(!pav){document.getElementById('fg-ambiente').classList.add('disabled');return;}
-      document.getElementById('fg-ambiente').classList.remove('disabled');
-      const ambs=DADOS.ambientes[`${obra}|${pav}`]||[];
-      ambs.forEach(a=>{const o=document.createElement('option');o.value=a;o.textContent=a;sa.appendChild(o);});
-      if(ambs.length===0){const o=document.createElement('option');o.value='-';o.textContent='(sem ambiente)';sa.appendChild(o);sa.value='-';sa.dispatchEvent(new Event('change'));}
-    });
-
-    document.getElementById('ambiente').addEventListener('change', function() {
-      const obra=document.getElementById('obra').value,pav=document.getElementById('pavimento').value,amb=this.value;
-      const sel=document.getElementById('servico');
+      const obra=document.getElementById('obra').value, pav=this.value;
+      clearServicos();
+      if(!pav){return;}
+      // Populate services: collect all services for this obra|pav (across all ambientes)
+      const prefix = `${obra}|${pav}|`;
+      const allSvcs = new Set();
+      Object.keys(DADOS.servicos_por_local).forEach(k => {
+        if(k.startsWith(prefix)) {
+          DADOS.servicos_por_local[k].forEach(s => allSvcs.add(s));
+        }
+      });
+      const svcs = [...allSvcs].sort();
+      const sel = document.getElementById('servico');
       sel.innerHTML='<option value="">Selecione o serviço</option>';
-      if(!amb){document.getElementById('fg-servico').classList.add('disabled');return;}
-      document.getElementById('fg-servico').classList.remove('disabled');
-      const svcs=DADOS.servicos_por_local[`${obra}|${pav}|${amb}`]||[];
-      svcs.forEach(s=>{const o=document.createElement('option');o.value=s;o.textContent=s;sel.appendChild(o);});
+      if(svcs.length > 0) {
+        document.getElementById('fg-servico').classList.remove('disabled');
+        svcs.forEach(s=>{const o=document.createElement('option');o.value=s;o.textContent=s;sel.appendChild(o);});
+      }
     });
 
     function clearServicos() {
