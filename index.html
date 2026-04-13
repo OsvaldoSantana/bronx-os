@@ -562,9 +562,11 @@
 
     function fmtDate(d){
       if(!d)return'-';
-      if(typeof d==='string'&&d.includes('-')){const p=d.split('-');return p[2]+'/'+p[1];}
-      if(typeof d==='string'&&d.includes('/')){return d.substring(0,5);}
-      return String(d).substring(0,10);
+      d = String(d);
+      if(d.includes('T')) d = d.split('T')[0];
+      if(d.includes('-')){const p=d.split('-');return p[2]+'/'+p[1];}
+      if(d.includes('/')){return d.substring(0,5);}
+      return d.substring(0,10);
     }
 
     // TOAST
