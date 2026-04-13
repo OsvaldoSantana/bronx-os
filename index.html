@@ -56,6 +56,19 @@
 
   <!-- FORM TAB -->
   <main id="viewForm" class="max-w-5xl mx-auto px-4 py-6 pb-32">
+
+    <!-- Responsável -->
+    <section class="slide-up mb-5">
+      <div class="bg-white rounded-xl shadow-sm border border-bronx-200 p-4">
+        <div class="flex items-center gap-3">
+          <label for="responsavel" class="text-xs font-semibold text-bronx-600 uppercase tracking-wide whitespace-nowrap">Preenchido por <span class="text-red-400">*</span></label>
+          <input type="text" id="responsavel" required placeholder="Seu nome" 
+            class="flex-1 h-10 px-3 bg-bronx-50 border border-bronx-200 rounded-lg text-sm font-medium text-bronx-800 focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"
+            oninput="localStorage.setItem('bronx_responsavel',this.value)">
+        </div>
+      </div>
+    </section>
+
     <div class="lg:grid lg:grid-cols-5 lg:gap-6">
 
       <!-- Left: Location + Services -->
@@ -209,7 +222,7 @@
 
   <script>
     let DADOS = null;
-    let historico = JSON.parse(localStorage.getItem('bronx_os_hist') || '[]');
+    let historico = [];
     let memberCounter = 0;
 
     // TABS
@@ -222,7 +235,7 @@
       document.getElementById('bottomBar').classList.toggle('hidden',!f);
       document.getElementById('tabForm').className = f?'tab-active pb-2 text-sm transition-all':'tab-inactive pb-2 text-sm transition-all';
       document.getElementById('tabHist').className = !f?'tab-active pb-2 text-sm transition-all':'tab-inactive pb-2 text-sm transition-all';
-      if(!f) { renderHistory(); window.scrollTo(0,0); }
+      if(!f) { fetchHistorico().then(()=>renderHistory()); window.scrollTo(0,0); }
       else { requestAnimationFrame(()=>window.scrollTo(0, formScrollY)); } // restore scroll
     }
 
@@ -256,7 +269,6 @@
       const obra=document.getElementById('obra').value, pav=this.value;
       clearServicos();
       if(!pav){return;}
-      // Populate services: collect all services for this obra|pav (across all ambientes)
       const prefix = `${obra}|${pav}|`;
       const allSvcs = new Set();
       Object.keys(DADOS.servicos_por_local).forEach(k => {
@@ -267,20 +279,43 @@
       const svcs = [...allSvcs].sort();
       const sel = document.getElementById('servico');
       sel.innerHTML='<option value="">Selecione o serviço</option>';
+      document.getElementById('fg-servico').classList.remove('disabled');
+      // Fixed item always present
+      const optFixed = document.createElement('option');
+      optFixed.value='Sábado/Domingo/Feriado'; optFixed.textContent='Sábado/Domingo/Feriado';
+      optFixed.className='font-semibold';
+      sel.appendChild(optFixed);
+      // Separator
       if(svcs.length > 0) {
-        document.getElementById('fg-servico').classList.remove('disabled');
+        const sep = document.createElement('option'); sep.disabled=true; sep.textContent='───────────';
+        sel.appendChild(sep);
         svcs.forEach(s=>{const o=document.createElement('option');o.value=s;o.textContent=s;sel.appendChild(o);});
       }
+    });
+
+    // Auto-fill area=0 when Sáb/Dom/Feriado selected
+    document.getElementById('servico').addEventListener('change', function() {
+      const areaEl = document.getElementById('areaM2');
+      if(this.value === 'Sábado/Domingo/Feriado') {
+        areaEl.value = '0';
+        areaEl.readOnly = true;
+        areaEl.classList.add('bg-bronx-200','text-bronx-500');
+      } else {
+        areaEl.readOnly = false;
+        areaEl.classList.remove('bg-bronx-200','text-bronx-500');
+        if(areaEl.value === '0') areaEl.value = '';
+      }
+      updateSummary();
     });
 
     function clearServicos() {
       document.getElementById('servico').innerHTML='<option value="">Selecione o serviço</option>';
       document.getElementById('fg-servico').classList.add('disabled');
       document.getElementById('areaM2').value='';
+      document.getElementById('areaM2').readOnly=false;
+      document.getElementById('areaM2').classList.remove('bg-bronx-200','text-bronx-500');
       updateSummary();
     }
-
-    document.getElementById('servico').addEventListener('change', updateSummary);
 
     // TEAM MEMBERS
     function addMember() {
@@ -406,6 +441,9 @@
 
       function err(el,nome){el.classList.add('border-red-400','ring-2','ring-red-200');if(!first)first={el,nome};ok=false;}
 
+      // Responsavel
+      if(!document.getElementById('responsavel').value.trim()) err(document.getElementById('responsavel'),'Preenchido por');
+
       // Location + Service
       ['obra','pavimento','ambiente','servico'].forEach(id=>{
         const el=document.getElementById(id);
@@ -437,9 +475,14 @@
       // Dates
       if(!document.getElementById('dataInicio').value) err(document.getElementById('dataInicio'),'Data Início');
 
-      // Area
+      // Area (allow 0 for Sáb/Dom/Feriado)
       const area=parseDecimal(document.getElementById('areaM2').value);
-      if(!document.getElementById('areaM2').value||isNaN(area)||area<=0) err(document.getElementById('areaM2'),'Área (m²)');
+      const isSDF = document.getElementById('servico').value === 'Sábado/Domingo/Feriado';
+      if(!document.getElementById('areaM2').value || isNaN(area)) {
+        err(document.getElementById('areaM2'),'Área (m²)');
+      } else if(area < 0 || (!isSDF && area <= 0)) {
+        err(document.getElementById('areaM2'),'Área (m²) — valor inválido');
+      }
 
       if(!ok&&first){
         first.el.scrollIntoView({behavior:'smooth',block:'center'});
@@ -459,6 +502,7 @@
       btn.classList.add('btn-loading'); btn.disabled=true;
 
       const base = {
+        responsavel: document.getElementById('responsavel').value.trim(),
         obra: document.getElementById('obra').value,
         pavimento: document.getElementById('pavimento').value,
         ambiente: document.getElementById('ambiente').value,
@@ -491,9 +535,8 @@
           await new Promise(r=>setTimeout(r,600));
         }
 
-        historico=[...registros,...historico].slice(0,200);
-        localStorage.setItem('bronx_os_hist',JSON.stringify(historico));
-        updateHistCount();
+        // Refresh history from Google Sheets
+        setTimeout(()=>fetchHistorico(), 1500);
 
         showToast(`${registros.length} lançamento(s) salvo(s) — ${v.svc}!`,'success');
         limparForm();
@@ -506,14 +549,28 @@
       // Clear: Service, Area, Observações
       document.getElementById('servico').value='';
       document.getElementById('areaM2').value='';
+      document.getElementById('areaM2').readOnly=false;
+      document.getElementById('areaM2').classList.remove('bg-bronx-200','text-bronx-500');
       document.getElementById('observacoes').value='';
       document.querySelectorAll('.border-red-400').forEach(el=>el.classList.remove('border-red-400','ring-2','ring-red-200'));
-      // Scroll to service section for quick next entry
       document.getElementById('fg-servico').scrollIntoView({behavior:'smooth',block:'center'});
       updateSummary();
     }
 
-    // HISTORY
+    // HISTORY — shared via Google Sheets
+    async function fetchHistorico() {
+      try {
+        const EP = "https://script.google.com/macros/s/AKfycbwUB0l1XM0wasO1hdbUdSOV412jb1EBLWDiHfsSygMt3TjqO4eRZ828dBUfnPQ0sySeRw/exec";
+        const resp = await fetch(EP);
+        historico = await resp.json();
+        if(!Array.isArray(historico)) historico = [];
+      } catch(e) {
+        console.error('Erro ao buscar histórico:', e);
+        historico = [];
+      }
+      updateHistCount();
+    }
+
     function updateHistCount(){
       document.getElementById('histCount').textContent=historico.length;
       renderMiniHist();
@@ -526,10 +583,10 @@
       container.classList.remove('hidden');
       body.innerHTML = historico.slice(0, 5).map(r => `
         <tr class="border-b border-bronx-100">
-          <td class="px-3 py-2 text-xs font-semibold text-accent whitespace-nowrap">${r.obra}</td>
-          <td class="px-3 py-2 text-xs text-bronx-600 whitespace-nowrap">${r.pavimento} › ${r.ambiente}</td>
-          <td class="px-3 py-2 text-xs font-medium text-bronx-800">${r.servico}</td>
-          <td class="px-3 py-2 text-xs text-bronx-700">${r.colaborador}</td>
+          <td class="px-3 py-2 text-xs font-semibold text-accent whitespace-nowrap">${r.obra||''}</td>
+          <td class="px-3 py-2 text-xs text-bronx-600 whitespace-nowrap">${r.pavimento||''} › ${r.ambiente||''}</td>
+          <td class="px-3 py-2 text-xs font-medium text-bronx-800">${r.servico||''}</td>
+          <td class="px-3 py-2 text-xs text-bronx-700">${r.colaborador||''}</td>
           <td class="px-3 py-2 text-center">${r.titular==='Sim'?'<span class="inline-block w-4 h-4 rounded-full bg-accent text-white text-[10px] font-bold leading-4">T</span>':'<span class="text-bronx-300">—</span>'}</td>
         </tr>`).join('');
     }
@@ -548,19 +605,24 @@
       empty.classList.add('hidden');
       body.innerHTML=data.slice(0,50).map((r,i)=>`
         <tr class="border-b border-bronx-100 hover:bg-bronx-50" style="animation:fadeIn .2s ${i*.02}s both">
-          <td class="px-3 py-2 text-xs font-semibold text-accent whitespace-nowrap">${r.obra}</td>
-          <td class="px-3 py-2 text-xs text-bronx-600 whitespace-nowrap">${r.pavimento} › ${r.ambiente}</td>
-          <td class="px-3 py-2 text-xs font-medium text-bronx-800">${r.servico}</td>
-          <td class="px-3 py-2 text-xs text-bronx-700">${r.colaborador}</td>
+          <td class="px-3 py-2 text-xs font-semibold text-accent whitespace-nowrap">${r.obra||''}</td>
+          <td class="px-3 py-2 text-xs text-bronx-600 whitespace-nowrap">${r.pavimento||''} › ${r.ambiente||''}</td>
+          <td class="px-3 py-2 text-xs font-medium text-bronx-800">${r.servico||''}</td>
+          <td class="px-3 py-2 text-xs text-bronx-700">${r.colaborador||''}</td>
           <td class="px-3 py-2 text-xs text-bronx-500">${r.funcao||'-'}</td>
           <td class="px-3 py-2 text-center">${r.titular==='Sim'?'<span class="inline-block w-5 h-5 rounded-full bg-accent text-white text-xs font-bold leading-5">T</span>':'<span class="text-bronx-300">—</span>'}</td>
-          <td class="px-3 py-2 text-xs text-right text-bronx-700">${r.areaM2?.toFixed(2)||'-'}</td>
-          <td class="px-3 py-2 text-xs text-right text-bronx-700">R$${r.precoUnitMO?.toFixed(2)||'-'}</td>
+          <td class="px-3 py-2 text-xs text-right text-bronx-700">${typeof r.areaM2==='number'?r.areaM2.toFixed(2):(r.areaM2||'-')}</td>
+          <td class="px-3 py-2 text-xs text-right text-bronx-700">R$${typeof r.precoUnitMO==='number'?r.precoUnitMO.toFixed(2):(r.precoUnitMO||'-')}</td>
           <td class="px-3 py-2 text-xs text-bronx-500 whitespace-nowrap">${fmtDate(r.dataInicio)}</td>
         </tr>`).join('');
     }
 
-    function fmtDate(d){if(!d)return'-';const[y,m,day]=d.split('-');return`${day}/${m}`;}
+    function fmtDate(d){
+      if(!d)return'-';
+      if(typeof d==='string' && d.includes('-')){const[y,m,day]=d.split('-');return`${day}/${m}`;}
+      if(typeof d==='string' && d.includes('/')){return d.substring(0,5);}
+      return String(d).substring(0,10);
+    }
 
     // TOAST
     function showToast(msg,type='info'){
@@ -572,7 +634,14 @@
       c.appendChild(t); setTimeout(()=>t.remove(),3200);
     }
 
-    document.addEventListener('DOMContentLoaded', carregarDados);
+    document.addEventListener('DOMContentLoaded', function() {
+      carregarDados();
+      // Restore responsavel from localStorage
+      const savedResp = localStorage.getItem('bronx_responsavel');
+      if(savedResp) document.getElementById('responsavel').value = savedResp;
+      // Fetch shared history from Google Sheets
+      fetchHistorico();
+    });
   </script>
 </body>
 </html>
